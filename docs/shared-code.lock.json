@@ -1,0 +1,57 @@
+{
+  "schema": "lab.shared-code-lock/v1",
+  "description": "Files kept byte-identical across the lab's repositories. The owner edits the file and updates every digest; tools/check_lab_parity.py fails a copy that drifts. See docs/lab-contract.md, section 7 (in crypto-autoresearcher).",
+  "files": [
+    {
+      "path": "tools/check_lab_parity.py",
+      "sha256": "a8f4cbcda2219b4f01882d4bf8af9161beebca3ab61c736d6b6917c6d3097b5c",
+      "owner": "crypto-autoresearcher",
+      "repos": [
+        "crypto",
+        "crypto-autoresearcher",
+        "cryptanalysis",
+        "autoresearcher"
+      ]
+    },
+    {
+      "path": "tools/adherence_audit.py",
+      "sha256": "1a8b66b155e0f696fc094e146c75c6be91f8a84f9506185e9c2f3907e1a502c3",
+      "owner": "crypto-autoresearcher",
+      "repos": [
+        "crypto-autoresearcher",
+        "cryptanalysis",
+        "autoresearcher"
+      ]
+    },
+    {
+      "path": "tools/test_adherence_audit.py",
+      "sha256": "70ef9c32870587e7d31548aee82eaf1f8f3164f4be72856064852cfcd6e669cc",
+      "owner": "crypto-autoresearcher",
+      "repos": [
+        "crypto-autoresearcher",
+        "cryptanalysis",
+        "autoresearcher"
+      ]
+    },
+    {
+      "path": "docs/adherence-audit.md",
+      "sha256": "ae0fc8ea9580c4721a8bf596efdd361053e8e1cbb2dd658f94f98829c558e8e0",
+      "owner": "crypto-autoresearcher",
+      "repos": [
+        "crypto-autoresearcher",
+        "cryptanalysis",
+        "autoresearcher"
+      ]
+    },
+    {
+      "path": "docs/adherence/taxonomy-ecdlp-v1.json",
+      "sha256": "8ed3f22059a76925fb2962ed54f1ae954be3993f7f02d27dd0add1b88df9344e",
+      "owner": "crypto-autoresearcher",
+      "repos": [
+        "crypto-autoresearcher",
+        "cryptanalysis",
+        "autoresearcher"
+      ]
+    }
+  ]
+}
