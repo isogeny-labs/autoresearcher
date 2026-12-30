@@ -292,3 +292,67 @@ class MatrixIndirection(unittest.TestCase):
             "        include:\n          - { os: ubuntu-latest, cc: gcc }\n"
             "    runs-on: ${{ matrix.os }}\n")
         self.assertEqual(mod.main(["--root", root]), 1)
+
+
+class RustEquivalence(unittest.TestCase):
+    """Verify native Rust bridge and pure-Python fallback agree bit-for-bit."""
+
+    def test_rust_and_pure_python_agree_on_all_expressions_and_scans(self):
+        bridge = mod._get_rust_bridge()
+        if bridge is None:
+            self.skipTest("Rust engine unavailable (sparse checkout or no rustc)")
+
+        samples = [
+            ("ubuntu-latest", False, False, "", True),
+            ("ubuntu-24.04-arm64", False, False, "", True),
+            ("'macos-15-intel' # comment", False, False, "", True),
+            ("[self-hosted, Linux, X64]", True, False, "", True),
+            ("[self-hosted, Linux, X64]", False, False, "", True),
+            (SELF_HOSTED, True, False, "", True),
+            (SELF_HOSTED, True, False, mod.FORK_GUARD, True),
+            (SELF_HOSTED, True, False, "", False),
+            (MAC, False, False, "", True),
+            (FALLBACK, False, False, "", True),
+            (HOSTED_ONLY, False, False, "", True),
+            (GUARDED, True, True, "", True),
+            ("${{ 'ubuntu-latest' }}", False, False, "", True),
+            ("wrx90-8", False, False, "", True),
+            ("ubuntu-pool", False, False, "", True),
+        ]
+        for val, pub, tgt, jif, untr in samples:
+            self.assertEqual(
+                bridge.strip_comment(val),
+                mod._py_strip_comment(val),
+                val,
+            )
+            self.assertEqual(
+                bridge.classify(val, pub, tgt, jif, untr),
+                mod._py_classify(val, public=pub, target_trigger=tgt,
+                                 job_if=jif, untrusted=untr),
+                (val, pub, tgt, jif, untr),
+            )
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        wf_dir = os.path.join(tmp.name, ".github", "workflows")
+        os.makedirs(wf_dir)
+        wf_path = os.path.join(wf_dir, "complex.yml")
+        with open(wf_path, "w", encoding="utf-8") as fh:
+            fh.write(
+                "on:\n  pull_request:\n  push:\njobs:\n"
+                "  bad1:\n    runs-on: ubuntu-latest\n"
+                "  bad2:\n    runs-on: %s\n"
+                "  unguard:\n    runs-on: %s\n"
+                "  ok_guarded:\n    if: ${{ %s }}\n    runs-on: %s\n"
+                % (HOSTED_ONLY, SELF_HOSTED, mod.FORK_GUARD, SELF_HOSTED)
+            )
+        paths = mod.workflow_files(tmp.name)
+        self.assertEqual(
+            bridge.scan(paths, tmp.name, True),
+            mod._py_scan(paths, tmp.name, True),
+        )
+        self.assertEqual(
+            bridge.scan(paths, tmp.name, False),
+            mod._py_scan(paths, tmp.name, False),
+        )
+

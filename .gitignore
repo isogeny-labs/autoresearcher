@@ -1,0 +1,8 @@
+# Rust build and native cdylib cache
+/target/
+/.rust_cache/
+
+# Python bytecode and test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/

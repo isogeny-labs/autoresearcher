@@ -57,3 +57,10 @@ jobs:
           done
       - name: Committed audit records
         run: python3 tools/adherence_audit.py verify --root evals/adherence
+      - name: Native Rust engine and Python-Rust equivalence
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          if command -v cargo >/dev/null 2>&1; then
+            cargo test --release
+          fi
+          python3 -m pytest -q -p no:cacheprovider tools/test_autoresearcher_rs.py
