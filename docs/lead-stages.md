@@ -5,8 +5,9 @@ question or mechanism, not a scientific result. Stage describes how far its
 evidence has been checked. Priority describes which eligible lead receives the
 next unit of attention. Neither changes the claim grade of a result.
 
-The same stage meanings apply in Otto. In this design, Autoresearcher would
-own the intake view and agent work queue. Otto already owns experiment and
+The same stage meanings apply in Otto. The workspace trunk currently holds
+curated lead cards in its lead distillery. In this design, Autoresearcher would
+own a future intake view and agent work queue. Otto already owns experiment and
 claim evidence, decisions, audits, verdicts and facts. An OpenResearch import
 or an adherence report cannot promote a lead. A Coordinator makes the promotion
 request, which a separate reviewer checks against the cited records.
@@ -25,7 +26,7 @@ source. This design does not change an existing ledger schema.
 | `question`, `mechanism`, `scope` | Testable statement, proposed route and claimed setting |
 | `owner`, `created_at`, `updated_at` | Accountability and age of the current evidence |
 | `prior_art`, `duplicate_of` | Sources checked and any earlier equivalent lead |
-| `stage`, `status` | Stage 0–3 and `active`, `blocked`, `rejected` or `superseded` |
+| `maturity_stage`, `status` | Evidence Stage 0–3 and `active`, `blocked`, `rejected` or `superseded` |
 | `goal_fit`, `decision_value`, `test_readiness`, `cost` | Frozen integer priority inputs for this review |
 | `priority_score`, `priority_version` | Derived score and `lead-priority/v1` |
 | `evidence_refs` | Repo, commit, path, digest and record ID where available |
@@ -35,6 +36,15 @@ source. This design does not change an existing ledger schema.
 Every evidence reference must resolve to an exact version. Missing evidence is
 recorded as missing. A newer test creates a new event, preserving the earlier
 ranking and stage decision. Split leads get new IDs and retain a parent link.
+The workspace lead card's existing `stage` field names a research component.
+Its existing score is a legacy assessment. Neither is an evidence-maturity
+stage or a reviewed `lead-priority/v1` score. The workspace lead-testing
+protocol's phases 1–3 are also separate.
+For legacy cards, the workspace trunk assigns the Coordinator role as queue
+owner and captures each curated card at `maturity_stage: 0`. Record
+`priority_status: unreviewed` until a reviewer can check the higher gates
+against pinned sources. Keep closed cards in the history. The trunk's
+retrospective inventory records the current gaps for all curated cards.
 
 ## Priority
 
@@ -90,7 +100,8 @@ scope becomes a child lead and, in Otto, a new hypothesis or objective.
 
 ## Harness handoff
 
-1. Autoresearcher would capture and rank Stage 0 and Stage 1 leads. Its adherence
+1. The workspace trunk holds the current curated cards. Autoresearcher would
+   capture and rank Stage 0 and Stage 1 leads in a future intake view. Its adherence
    audit can check whether an agent followed the assigned procedure. That
    audit is process evidence only.
 2. The Coordinator cites the Stage 1 lead ID in the Otto question and uses a
