@@ -8,10 +8,13 @@ next unit of attention. Neither changes the claim grade of a result.
 The same stage meanings apply in Otto. The workspace trunk holds curated lead
 cards in its distillery, and crypto-autoresearcher holds the vaulted ECDLP lead
 atlas. This generic Autoresearcher repository provides process audit tooling
-and does not own either lead store. Otto owns experiment and claim evidence,
-decisions, audits, verdicts and facts. An OpenResearch import
+and does not own either lead store. Otto owns evidence and decisions for checks
+registered there; the vaulted harness owns its native research records. An OpenResearch import
 or an adherence report cannot promote a lead. A Coordinator makes the promotion
-request, which a separate reviewer checks against the cited records.
+request, which a separate reviewer checks against the cited records. A retrospective
+Stage 1 review may be recorded from a frozen legacy card when its framed question,
+related work, next check and falsifier can be checked directly. Stage 2 and 3
+require registration and outcome records for that particular check.
 
 ## Lead record and history
 
@@ -43,9 +46,12 @@ stage or a reviewed `lead-priority/v1` score. The workspace lead-testing
 protocol's phases 1–3 are also separate.
 For legacy cards, the workspace trunk assigns the Coordinator role as queue
 owner and the Otto validator role for independent promotion review, then
-captures each curated card at `maturity_stage: 0`. The vaulted atlas has a
-separate Stage 0 cohort under its Coordinator and Reviewer roles. Record
-`priority_status: unreviewed` until a reviewer can check the higher gates
+reviews the 17 in-flight curated cards at `maturity_stage: 1` using their
+framed questions, evidence, bounded checks and falsifiers. The four closed cards
+remain at Stage 0. The vaulted atlas independently reviews 14 open rows at
+Stage 1; two open rows with only a broad revisit condition and the conditional
+pursuit cohort remain at Stage 0. Record
+`priority_status: unreviewed` until a reviewer can check the ranking inputs
 against pinned sources. Keep closed cards in the history. The trunk's
 retrospective inventory records the current gaps for all curated cards.
 An actual validator author must be distinct from the author of the decisive
@@ -54,7 +60,8 @@ evidence. Assigning the role alone does not complete a review.
 ## Priority
 
 Rank Stage 1 and Stage 2 leads that have a named next check and no unresolved
-blocking gate. Triage Stage 0 in arrival order. Stage 3 returns to the queue
+blocking gate. Priority input review is a queue publication gate, independent
+of maturity. Triage Stage 0 in arrival order. Stage 3 returns to the queue
 only through a new child lead.
 Record the four inputs as integers and the short reason for each. The
 Coordinator proposes values. A reviewer confirms them from the lead card and
@@ -84,9 +91,9 @@ remains explainable. Apply a fixed budget to the next check before work starts.
 | Stage | Required evidence | Permitted next work |
 |---|---|---|
 | 0, captured | Source, question, mechanism or explicit unknown, scope and owner | Triage and duplicate search |
-| 1, framed | Stage 0 plus prior-art and duplicate screen, relevant known facts or dead ends, a falsifiable next check, scope ceiling, rough cost and priority inputs | Bounded pilot or formal specification |
-| 2, registered | Stage 1 plus a preregistered Otto hypothesis or objective, pinned code or verifier, baseline and negative control where a measurement is proposed, numeric prediction and kill line, budget, confounders and claim ceiling | Execute the frozen check and collect its complete outcome |
-| 3, adjudicated | Stage 2 plus a settled Otto decision or verdict, completed audit or applicable independent replay, independent review of interpretation, and explicit treatment of null, failed and inconclusive outcomes | Distill a scoped fact, write up, or register a follow-up lead |
+| 1, framed | Stage 0 plus relevant cited work and known dead ends, a bounded falsifiable next check, scope or regime, and rough cost. Record duplicate uncertainty and any claim limits | Bounded pilot or formal specification |
+| 2, registered | Stage 1 plus a preregistered Otto hypothesis or objective, or a native Autoresearcher registration for the same next check, pinned code or verifier, baseline and negative control where a measurement is proposed, numeric prediction and kill line, budget, confounders and claim ceiling | Execute the frozen check and collect its complete outcome |
+| 3, adjudicated | Stage 2 plus a settled decision or verdict in the registering harness, completed audit or applicable independent replay, independent review of interpretation, and explicit treatment of null, failed and inconclusive outcomes | Distill a scoped fact, write up, or register a follow-up lead |
 
 Stage 2 is registration, not success. Stage 3 means the proposed test has been
 adjudicated, not that the lead was supported. Record the outcome separately as
@@ -109,14 +116,15 @@ scope becomes a child lead and, in Otto, a new hypothesis or objective.
    current lead records. Their Coordinators route Stage 0 and Stage 1 leads.
    This repository's adherence audit can check whether an agent followed the
    assigned procedure. That audit is process evidence only.
-2. The Coordinator cites the Stage 1 lead ID in the Otto question and uses a
-   preregistered hypothesis or objective for Stage 2. Store the exact Otto
+2. The Coordinator cites the Stage 1 lead ID in the Otto question when using
+   Otto, or in the native Autoresearcher registration. Stage 2 cites that
+   preregistered hypothesis or objective. Store the exact registration
    record ID in the lead's evidence references. Existing Otto `external_refs`
    can pin an external intake file on hypotheses and objectives.
-3. Read Otto's decision, verdict, audit, review and fact records for Stage 3.
+3. Read the registering harness's decision, verdict, audit and review records for Stage 3.
    A reviewer compares the claim with its ceiling and checks whether replay
-   independence and coverage apply. The Autoresearcher event cites Otto's
-   ledger record IDs and head digest.
+   independence and coverage apply. The lead event cites the registering
+   harness's record IDs and ledger head digest.
 4. Publish the updated queue from the latest valid event for each lead. Show
    stage, score, next check, blocker and last review date. Keep all older
    events and every negative result accessible.
