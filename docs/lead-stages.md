@@ -41,10 +41,13 @@ Its existing score is a legacy assessment. Neither is an evidence-maturity
 stage or a reviewed `lead-priority/v1` score. The workspace lead-testing
 protocol's phases 1–3 are also separate.
 For legacy cards, the workspace trunk assigns the Coordinator role as queue
-owner and captures each curated card at `maturity_stage: 0`. Record
+owner and the Otto validator role for independent promotion review, then
+captures each curated card at `maturity_stage: 0`. Record
 `priority_status: unreviewed` until a reviewer can check the higher gates
 against pinned sources. Keep closed cards in the history. The trunk's
 retrospective inventory records the current gaps for all curated cards.
+An actual validator author must be distinct from the author of the decisive
+evidence. Assigning the role alone does not complete a review.
 
 ## Priority
 
