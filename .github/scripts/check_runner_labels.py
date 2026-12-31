@@ -21,14 +21,23 @@ A path listed in .github/runner-policy-exemptions.txt (one path per line,
 `#` comments allowed) is reported but never fails, so a known gap is visible
 instead of silently passing.
 
-Stdlib only, so it runs in any repository without a pip install.
+Delegates automatically to the native zero-dependency Rust engine (`src/lib.rs`,
+cached in `.rust_cache/` by source SHA-256) when present and `rustc` is
+available, with automatic pure-Python stdlib fallback in sparse checkouts or
+pure-Python containers.
 """
 from __future__ import annotations
 
 import argparse
+import ctypes
 import glob
+import hashlib
+import json
 import os
+from pathlib import Path
 import re
+import shutil
+import subprocess
 import sys
 
 HOSTED = re.compile(
@@ -43,7 +52,166 @@ FORK_GUARD = "head.repo.full_name == github.repository"
 EXEMPTIONS = ".github/runner-policy-exemptions.txt"
 
 
-def strip_comment(value: str) -> str:
+def _find_rustc() -> str | None:
+    found = shutil.which("rustc")
+    if found:
+        return found
+    candidate = Path.home() / ".cargo" / "bin" / "rustc"
+    return str(candidate) if candidate.is_file() and os.access(candidate, os.X_OK) else None
+
+
+def _shared_lib_suffix() -> str:
+    if sys.platform == "darwin":
+        return ".dylib"
+    if os.name == "nt":
+        return ".dll"
+    return ".so"
+
+
+class _RustRunnerBridge:
+    def __init__(self, lib: ctypes.CDLL) -> None:
+        self._lib = lib
+        self._lib.ar_free_str.argtypes = [ctypes.c_void_p]
+        self._lib.ar_free_str.restype = None
+
+        self._lib.ar_runner_strip_comment.argtypes = [ctypes.c_char_p]
+        self._lib.ar_runner_strip_comment.restype = ctypes.c_void_p
+
+        self._lib.ar_runner_classify.argtypes = [
+            ctypes.c_char_p,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_char_p,
+            ctypes.c_int,
+        ]
+        self._lib.ar_runner_classify.restype = ctypes.c_void_p
+
+        self._lib.ar_runner_triggers_json.argtypes = [ctypes.c_char_p]
+        self._lib.ar_runner_triggers_json.restype = ctypes.c_void_p
+
+        self._lib.ar_runner_scan_json.argtypes = [
+            ctypes.c_char_p,
+            ctypes.c_char_p,
+            ctypes.c_int,
+        ]
+        self._lib.ar_runner_scan_json.restype = ctypes.c_void_p
+
+        self._lib.ar_runner_cli_json.argtypes = [ctypes.c_char_p]
+        self._lib.ar_runner_cli_json.restype = ctypes.c_void_p
+
+    def _take_str(self, ptr: int | None) -> str:
+        if not ptr:
+            raise RuntimeError("null pointer from native Rust engine")
+        try:
+            return ctypes.string_at(ptr).decode("utf-8")
+        finally:
+            self._lib.ar_free_str(ptr)
+
+    def strip_comment(self, value: str) -> str:
+        ptr = self._lib.ar_runner_strip_comment(value.encode("utf-8"))
+        return self._take_str(ptr)
+
+    def classify(
+        self,
+        value: str,
+        public: bool,
+        target_trigger: bool,
+        job_if: str,
+        untrusted: bool,
+    ) -> str:
+        ptr = self._lib.ar_runner_classify(
+            value.encode("utf-8"),
+            int(bool(public)),
+            int(bool(target_trigger)),
+            job_if.encode("utf-8"),
+            int(bool(untrusted)),
+        )
+        return self._take_str(ptr)
+
+    def workflow_triggers(self, text: str) -> set[str]:
+        ptr = self._lib.ar_runner_triggers_json(text.encode("utf-8"))
+        return set(json.loads(self._take_str(ptr)))
+
+    def scan(self, paths: list[str], root: str, public: bool) -> dict[str, list[str]]:
+        ptr = self._lib.ar_runner_scan_json(
+            json.dumps(paths).encode("utf-8"),
+            root.encode("utf-8"),
+            int(bool(public)),
+        )
+        return json.loads(self._take_str(ptr))
+
+
+_BRIDGE_CACHE: _RustRunnerBridge | None = None
+_BRIDGE_PROBED = False
+
+
+def _get_rust_bridge() -> _RustRunnerBridge | None:
+    global _BRIDGE_CACHE, _BRIDGE_PROBED
+    if os.environ.get("AUTORESEARCHER_PURE_PYTHON") == "1":
+        return None
+    if _BRIDGE_PROBED:
+        return _BRIDGE_CACHE
+    _BRIDGE_PROBED = True
+
+    repo_root = Path(__file__).resolve().parents[2]
+    src_dir = repo_root / "src"
+    lib_rs = src_dir / "lib.rs"
+    if not lib_rs.is_file():
+        return None
+
+    hasher = hashlib.sha256()
+    for rs_file in sorted(src_dir.glob("*.rs")):
+        hasher.update(rs_file.name.encode("utf-8"))
+        hasher.update(b"\0")
+        hasher.update(rs_file.read_bytes())
+        hasher.update(b"\0")
+    digest = hasher.hexdigest()[:16]
+
+    cache_dir = repo_root / ".rust_cache"
+    lib_path = cache_dir / f"libautoresearcher_{digest}{_shared_lib_suffix()}"
+    if not lib_path.is_file():
+        rustc = _find_rustc()
+        if not rustc:
+            return None
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            tmp_path = cache_dir / f".tmp_{os.getpid()}_{lib_path.name}"
+            proc = subprocess.run(
+                [
+                    rustc,
+                    "--edition=2021",
+                    "--crate-type",
+                    "cdylib",
+                    "-C",
+                    "opt-level=3",
+                    "-C",
+                    "debuginfo=0",
+                    str(lib_rs),
+                    "-o",
+                    str(tmp_path),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if proc.returncode != 0 or not tmp_path.is_file():
+                try:
+                    tmp_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                return None
+            os.replace(tmp_path, lib_path)
+        except OSError:
+            return None
+
+    try:
+        _BRIDGE_CACHE = _RustRunnerBridge(ctypes.CDLL(str(lib_path)))
+    except OSError:
+        _BRIDGE_CACHE = None
+    return _BRIDGE_CACHE
+
+
+def _py_strip_comment(value: str) -> str:
     """Drop a trailing YAML comment, keeping `#` inside quotes or ${{ }}."""
     out, quote, depth = [], None, 0
     index = 0
@@ -74,6 +242,14 @@ def strip_comment(value: str) -> str:
     return "".join(out).strip()
 
 
+def strip_comment(value: str) -> str:
+    """Drop a trailing YAML comment, keeping `#` inside quotes or ${{ }}."""
+    bridge = _get_rust_bridge()
+    if bridge is not None:
+        return bridge.strip_comment(value)
+    return _py_strip_comment(value)
+
+
 def unquote(value: str) -> str:
     if len(value) > 1 and value[0] == value[-1] and value[0] in "'\"":
         return value[1:-1]
@@ -86,11 +262,10 @@ def flow_items(value: str) -> list[str] | None:
     return [unquote(part.strip()) for part in value[1:-1].split(",") if part.strip()]
 
 
-def classify(value: str, public: bool = False,
-             target_trigger: bool = False, job_if: str = "",
-             untrusted: bool = True) -> str:
-    """Return bare, hosted-only, unguarded, fallback or ok."""
-    value = strip_comment(value)
+def _py_classify(value: str, public: bool = False,
+                 target_trigger: bool = False, job_if: str = "",
+                 untrusted: bool = True) -> str:
+    value = _py_strip_comment(value)
     if not value:
         return "ok"
 
@@ -123,6 +298,17 @@ def classify(value: str, public: bool = False,
         return "bare"
     return ("unguarded" if public and SELF_HOSTED.search(label)
             else "ok")
+
+
+def classify(value: str, public: bool = False,
+             target_trigger: bool = False, job_if: str = "",
+             untrusted: bool = True) -> str:
+    """Return bare, hosted-only, unguarded, fallback or ok."""
+    bridge = _get_rust_bridge()
+    if bridge is not None:
+        return bridge.classify(value, public, target_trigger, job_if, untrusted)
+    return _py_classify(value, public=public, target_trigger=target_trigger,
+                        job_if=job_if, untrusted=untrusted)
 
 
 # `github.event_name != 'pull_request'` is true for pull_request_target, which
@@ -162,10 +348,11 @@ def read_exemptions(root: str) -> set[str]:
     if not os.path.exists(path):
         return set()
     out = set()
-    for line in open(path, encoding="utf-8"):
-        line = line.split("#", 1)[0].strip()
-        if line:
-            out.add(line)
+    with open(path, encoding="utf-8") as handle:
+        for line in handle:
+            line = line.split("#", 1)[0].strip()
+            if line:
+                out.add(line)
     return out
 
 
@@ -265,12 +452,7 @@ UNTRUSTED_EVENTS = {
 }
 
 
-def workflow_triggers(text: str) -> set[str]:
-    """The event names under `on:`, and nothing else in the file.
-
-    Read the whole file and `issues: write` under `permissions:` looks like
-    an `issues:` trigger.
-    """
+def _py_workflow_triggers(text: str) -> set[str]:
     match = re.search(r"^on:\s*$", text, re.M)
     if not match:
         inline = re.search(r"^on:\s*(.+)$", text, re.M)
@@ -290,13 +472,26 @@ def workflow_triggers(text: str) -> set[str]:
     return out
 
 
-def scan(paths: list[str], root: str, public: bool) -> dict[str, list[str]]:
+def workflow_triggers(text: str) -> set[str]:
+    """The event names under `on:`, and nothing else in the file.
+
+    Read the whole file and `issues: write` under `permissions:` looks like
+    an `issues:` trigger.
+    """
+    bridge = _get_rust_bridge()
+    if bridge is not None:
+        return bridge.workflow_triggers(text)
+    return _py_workflow_triggers(text)
+
+
+def _py_scan(paths: list[str], root: str, public: bool) -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
     for path in paths:
-        text = open(path, encoding="utf-8").read()
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
         lines = text.splitlines()
-        target_trigger = "pull_request_target" in workflow_triggers(text)
-        triggers = workflow_triggers(text)
+        triggers = _py_workflow_triggers(text)
+        target_trigger = "pull_request_target" in triggers
         untrusted = bool(triggers & UNTRUSTED_EVENTS)
         spans = _job_spans(lines)
         rel = os.path.relpath(path, root).replace(os.sep, "/")
@@ -323,9 +518,9 @@ def scan(paths: list[str], root: str, public: bool) -> dict[str, list[str]]:
             # A guard may live in the job's `if:` instead of in runs-on.
             span = next((s for s in spans if s[0] < number <= s[1]), None)
             cond = _job_if(lines, span[0], span[1], span[2]) if span else ""
-            verdict = classify(value, public=public,
-                               target_trigger=target_trigger,
-                               job_if=cond, untrusted=untrusted)
+            verdict = _py_classify(value, public=public,
+                                   target_trigger=target_trigger,
+                                   job_if=cond, untrusted=untrusted)
             ref = MATRIX_REF.match(value)
             if verdict == "ok" and ref and span:
                 vals = matrix_values(lines, span[0], span[1], ref.group("key"))
@@ -337,6 +532,13 @@ def scan(paths: list[str], root: str, public: bool) -> dict[str, list[str]]:
             if verdict != "ok":
                 record(verdict, number, value)
     return found
+
+
+def scan(paths: list[str], root: str, public: bool) -> dict[str, list[str]]:
+    bridge = _get_rust_bridge()
+    if bridge is not None:
+        return bridge.scan(paths, root, public)
+    return _py_scan(paths, root, public)
 
 
 LABELS = {

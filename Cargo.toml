@@ -1,0 +1,15 @@
+[package]
+name = "autoresearcher"
+version = "0.1.0"
+edition = "2021"
+description = "Zero-dependency native Rust evaluation, adherence audit, lab parity, and runner policy engine for Autoresearcher"
+
+[lib]
+name = "autoresearcher"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "autoresearcher"
+path = "src/main.rs"
+
+[dependencies]
