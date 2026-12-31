@@ -5,11 +5,11 @@ question or mechanism, not a scientific result. Stage describes how far its
 evidence has been checked. Priority describes which eligible lead receives the
 next unit of attention. Neither changes the claim grade of a result.
 
-The same stage meanings apply in Otto. Autoresearcher owns the intake view and
-agent work queue. Otto owns experiment and claim evidence, decisions, audits,
-verdicts and facts. An OpenResearch import or an adherence report cannot
-promote a lead. A Coordinator makes the promotion request and a separate
-reviewer checks it against the cited records.
+The same stage meanings apply in Otto. In this design, Autoresearcher would
+own the intake view and agent work queue. Otto already owns experiment and
+claim evidence, decisions, audits, verdicts and facts. An OpenResearch import
+or an adherence report cannot promote a lead. A Coordinator makes the promotion
+request, which a separate reviewer checks against the cited records.
 
 ## Lead record and history
 
@@ -90,7 +90,7 @@ scope becomes a child lead and, in Otto, a new hypothesis or objective.
 
 ## Harness handoff
 
-1. Autoresearcher captures and ranks Stage 0 and Stage 1 leads. Its adherence
+1. Autoresearcher would capture and rank Stage 0 and Stage 1 leads. Its adherence
    audit can check whether an agent followed the assigned procedure. That
    audit is process evidence only.
 2. The Coordinator cites the Stage 1 lead ID in the Otto question and uses a
