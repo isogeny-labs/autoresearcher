@@ -2,6 +2,9 @@
 
 Isogeny Labs workspace.
 
+[Lead priority and Stage 1/2/3 promotion](docs/lead-stages.md) defines the
+intake queue and its evidence handoff to Otto.
+
 [OpenResearch setup and agent integration](docs/openresearch.md).
 
 ```sh
