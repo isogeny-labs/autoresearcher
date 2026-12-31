@@ -5,10 +5,11 @@ question or mechanism, not a scientific result. Stage describes how far its
 evidence has been checked. Priority describes which eligible lead receives the
 next unit of attention. Neither changes the claim grade of a result.
 
-The same stage meanings apply in Otto. The workspace trunk currently holds
-curated lead cards in its lead distillery. In this design, Autoresearcher would
-own a future intake view and agent work queue. Otto already owns experiment and
-claim evidence, decisions, audits, verdicts and facts. An OpenResearch import
+The same stage meanings apply in Otto. The workspace trunk holds curated lead
+cards in its distillery, and crypto-autoresearcher holds the vaulted ECDLP lead
+atlas. This generic Autoresearcher repository provides process audit tooling
+and does not own either lead store. Otto owns experiment and claim evidence,
+decisions, audits, verdicts and facts. An OpenResearch import
 or an adherence report cannot promote a lead. A Coordinator makes the promotion
 request, which a separate reviewer checks against the cited records.
 
@@ -42,7 +43,8 @@ stage or a reviewed `lead-priority/v1` score. The workspace lead-testing
 protocol's phases 1–3 are also separate.
 For legacy cards, the workspace trunk assigns the Coordinator role as queue
 owner and the Otto validator role for independent promotion review, then
-captures each curated card at `maturity_stage: 0`. Record
+captures each curated card at `maturity_stage: 0`. The vaulted atlas has a
+separate Stage 0 cohort under its Coordinator and Reviewer roles. Record
 `priority_status: unreviewed` until a reviewer can check the higher gates
 against pinned sources. Keep closed cards in the history. The trunk's
 retrospective inventory records the current gaps for all curated cards.
@@ -103,10 +105,10 @@ scope becomes a child lead and, in Otto, a new hypothesis or objective.
 
 ## Harness handoff
 
-1. The workspace trunk holds the current curated cards. Autoresearcher would
-   capture and rank Stage 0 and Stage 1 leads in a future intake view. Its adherence
-   audit can check whether an agent followed the assigned procedure. That
-   audit is process evidence only.
+1. The workspace trunk and the vaulted crypto-autoresearcher atlas hold the
+   current lead records. Their Coordinators route Stage 0 and Stage 1 leads.
+   This repository's adherence audit can check whether an agent followed the
+   assigned procedure. That audit is process evidence only.
 2. The Coordinator cites the Stage 1 lead ID in the Otto question and uses a
    preregistered hypothesis or objective for Stage 2. Store the exact Otto
    record ID in the lead's evidence references. Existing Otto `external_refs`
